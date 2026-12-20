@@ -65,6 +65,14 @@ jobs:
 # ghcr.io/<owner> lowercased — derived from `container-registry`, so the
 # registry the job logs in to and the registry the tags name cannot drift.
 #
+# An image that compiles — Rust, C, anything slow under QEMU — should name a
+# native runner per platform, so the arm64 half isn't emulated. Each platform
+# then builds on its own runner and `prepare` only assembles the result:
+#
+#   with:
+#     container-runners: >-
+#       {"linux/amd64":"ubuntu-24.04","linux/arm64":"ubuntu-24.04-arm"}
+#
 # A Blacksmith release is this file with one line added:
 #
 #   with:

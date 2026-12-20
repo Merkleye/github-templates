@@ -206,6 +206,42 @@ points inside `$GITHUB_ACTION_PATH`, which is outside the workspace, so the
 script never enters a `docker build` context and never appears in `git status`
 during the release commit.
 
+### Native builds per platform: `container-runners`
+
+By default every platform builds in the release job, and the ones the runner
+is not are emulated under QEMU. That is fine for an image that is mostly a
+package install and ruinous for one that compiles: certstream-server's arm64
+Rust build ran past an hour under emulation on a 4-vCPU runner. Name a runner
+per platform and nothing is emulated:
+
+```yaml
+with:
+  containers: true
+  images: '[{"image":"certstream-server","context":".","file":"Dockerfile"}]'
+  container-runners: >-
+    {"linux/amd64":"blacksmith-4vcpu-ubuntu-2404",
+     "linux/arm64":"blacksmith-4vcpu-ubuntu-2404-arm"}
+```
+
+The run becomes three jobs. `plan` asks semantic-release for the next version
+in a dry run (its programmatic API, not its log). `build` runs once per
+platform on that platform's runner, and pushes **by digest only** — the image
+is in the registry, but under no tag, so a release that then never happens has
+published nothing anyone can pull. `release` is the same job as before, and its
+`prepare` — the same `prepareCmd` line, unchanged — now joins those digests
+into one multi-arch image under the three tags with `imagetools create`
+instead of building, and reads the SBOMs back off it exactly as before.
+
+The guarantee `prepare` exists for still holds: a failed platform build fails
+its job, the release job never starts, and no tag or Release exists. The one
+new way to fail is a tag landing between `plan` and `release`; `prepare`
+refuses to assemble an image built as one version under another's tags, and
+the fix is to dispatch again.
+
+Every platform in `container-platforms` needs a runner, and `plan` fails
+naming the one that doesn't. `container-builder: auto` reads each platform's
+own runner label.
+
 Leaving `images` empty keeps the older arrangement: `containers: true` still
 assembles a builder, QEMU and a registry login, and the repo's own script does
 the build.
