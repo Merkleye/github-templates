@@ -55,7 +55,8 @@ inputs:
     description: >-
       Platforms to publish, as a buildx --platform list. Passed by
       semantic-release.yml from its own container-platforms input, so the
-      workflow that registers QEMU and the build that needs the emulation
+      workflow that registers QEMU (or picks a native runner per platform)
+      and the build that needs it
       cannot name different architectures.
     required: false
     default: ""
